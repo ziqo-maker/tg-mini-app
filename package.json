@@ -8,6 +8,7 @@
     "send:morning": "curl -s -H \"Authorization: Bearer $CRON_SECRET\" $APP_URL/api/cron/daily-message"
   },
   "dependencies": {
+    "@vercel/blob": "^1.1.1",
     "next": "^15.1.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
