@@ -12,11 +12,12 @@ export default function Home() {
 
   useEffect(() => {
     const tg = window.Telegram?.WebApp;
-    
+    if (!tg?.initData) {
+      setState("outside-telegram");
+      return;
+    }
     tg.ready();
     tg.expand();
-    // Stops the app from closing when the user scrolls down (Bot API 7.7+).
-    if (tg.isVersionAtLeast("7.7")) tg.disableVerticalSwipes();
 
     fetch("/api/join", {
       method: "POST",
