@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDailyContent, renderMessage } from "@/lib/dailyMessage";
+import { dayNumber, getDailyMessage } from "@/lib/dailyMessage";
 import { sendMessage } from "@/lib/telegram";
 import { readUsers, removeUsers } from "@/lib/users";
 
@@ -14,10 +14,11 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const content = await getDailyContent();
+  const day = dayNumber();
+  const text = getDailyMessage(day);
   const users = await readUsers();
   const keyboard = process.env.MINI_APP_URL
-    ? { inline_keyboard: [[{ text: "Open app", web_app: { url: process.env.MINI_APP_URL } }]] }
+    ? { inline_keyboard: [[{ text: "Open WalkCoin", web_app: { url: process.env.MINI_APP_URL } }]] }
     : undefined;
 
   let sent = 0;
@@ -25,7 +26,6 @@ export async function GET(req: Request) {
   const unreachable: number[] = [];
 
   for (const user of users) {
-    const text = renderMessage(content, user.firstName);
     let result = await sendMessage(user.telegramId, text, keyboard);
 
     if (!result.ok && result.error_code === 429) {
@@ -42,5 +42,5 @@ export async function GET(req: Request) {
 
   await removeUsers(unreachable);
 
-  return NextResponse.json({ day: content.day, total: users.length, sent, removed: unreachable.length, failed });
+  return NextResponse.json({ day, total: users.length, sent, removed: unreachable.length, failed });
 }

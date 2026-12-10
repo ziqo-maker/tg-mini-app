@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 
-type Channel = { id: number; title: string; username: string | null; imageUrl: string | null };
 type JoinState = "loading" | "joined" | "outside-telegram" | "error";
 
 export default function Home() {
@@ -10,18 +9,14 @@ export default function Home() {
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const [canMessage, setCanMessage] = useState<boolean | null>(null);
-  const [channels, setChannels] = useState<Channel[]>([]);
 
   useEffect(() => {
     const tg = window.Telegram?.WebApp;
-    fetch("/api/channels").then((r) => r.json()).then(setChannels).catch(() => {});
-
-    if (!tg?.initData) {
-      setState("outside-telegram");
-      return;
-    }
+    
     tg.ready();
     tg.expand();
+    // Stops the app from closing when the user scrolls down (Bot API 7.7+).
+    if (tg.isVersionAtLeast("7.7")) tg.disableVerticalSwipes();
 
     fetch("/api/join", {
       method: "POST",
@@ -46,8 +41,8 @@ export default function Home() {
 
   return (
     <main>
-      <h1>{name ? `Hi ${name}, see you tomorrow morning` : "Morning Channels"}</h1>
-      <p className="hint">Every morning you get a new message with a channel worth checking out.</p>
+      <h1>{name ? `Hi ${name}, see you tomorrow morning` : "Good Morning"}</h1>
+      <p className="hint">Every morning the bot sends you a new message.</p>
 
       <div className="status" aria-live="polite">
         {state === "loading" && <p>Joining…</p>}
@@ -71,20 +66,6 @@ export default function Home() {
           </>
         )}
       </div>
-
-      <h2>Approved channels</h2>
-      {channels.length === 0 ? (
-        <p className="hint">No channels yet. Submitted channels appear here once approved.</p>
-      ) : (
-        <ul>
-          {channels.map((c) => (
-            <li key={c.id}>
-              {c.imageUrl ? <img src={c.imageUrl} alt="" /> : <span className="avatar" />}
-              {c.username ? <a href={`https://t.me/${c.username}`}>{c.title}</a> : <span>{c.title}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
     </main>
   );
 }
