@@ -12,7 +12,7 @@ export default function Home() {
 
   useEffect(() => {
     let cancelled = false;
-
+ allowMessages()
     // The Telegram script can finish loading slightly after React mounts, so wait up to 3s for it.
     async function waitForTelegram() {
       for (let i = 0; i < 30; i++) {
