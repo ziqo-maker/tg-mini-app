@@ -1,3 +1,10 @@
 {
-  "crons": [{ "path": "/api/cron/daily-message", "schedule": "0 7 * * *" }]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "daily-report": {
+      "schedule": "0 2 * * *",
+      "path": "/api/cron/daily",
+      "requestMethod": "GET"
+    }
+  }
 }
