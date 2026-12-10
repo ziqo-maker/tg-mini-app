@@ -1,9 +1,9 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "$schema": "https://tg-mini-app-green.vercel.app/vercel.json",
   "schedules": {
     "daily-report": {
       "schedule": "0 2 * * *",
-      "path": "/api/cron/daily",
+      "path": "/api/cron/daily-message",
       "requestMethod": "GET"
     }
   }
