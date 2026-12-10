@@ -11,29 +11,58 @@ export default function Home() {
   const [canMessage, setCanMessage] = useState<boolean | null>(null);
 
   useEffect(() => {
-    const tg = window.Telegram?.WebApp;
-    if (!tg?.initData) {
-      setState("outside-telegram");
-      return;
-    }
-    tg.ready();
-    tg.expand();
+    let cancelled = false;
 
-    fetch("/api/join", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ initData: tg.initData }),
-    })
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error ?? "Couldn't join.");
+    // The Telegram script can finish loading slightly after React mounts, so wait up to 3s for it.
+    async function waitForTelegram() {
+      for (let i = 0; i < 30; i++) {
+        const tg = window.Telegram?.WebApp;
+        if (tg?.initData) return tg;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return null;
+    }
+
+    (async () => {
+      const tg = await waitForTelegram();
+      if (cancelled) return;
+      if (!tg) {
+        setState("outside-telegram");
+        return;
+      }
+      tg.ready();
+      tg.expand();
+      // Stops the app from closing when the user scrolls down (Bot API 7.7+).
+      if (tg.isVersionAtLeast("7.7")) tg.disableVerticalSwipes();
+
+      try {
+        const res = await fetch("/api/join", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ initData: tg.initData }),
+        });
+        const text = await res.text();
+        let data: { error?: string; firstName?: string } = {};
+        try {
+          data = text ? JSON.parse(text) : {};
+        } catch {
+          // Not JSON (e.g. an HTML error page from a proxy); fall through to the status check.
+        }
+        if (!res.ok) throw new Error(data.error ?? `Couldn't join (HTTP ${res.status}). Check the server logs.`);
+        if (!data.firstName) throw new Error("Unexpected empty reply from the server.");
+        if (cancelled) return;
         setName(data.firstName);
         setState("joined");
-      })
-      .catch((e: Error) => {
-        setError(e.message);
+      } catch (e) {
+        if (cancelled) return;
+        setError((e as Error).message);
         setState("error");
-      });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function allowMessages() {

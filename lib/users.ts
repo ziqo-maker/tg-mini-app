@@ -8,7 +8,7 @@ export type StoredUser = {
   joinedAt: string;
 };
 
-const USERS_FILE = process.env.USERS_FILE || path.join(process.cwd(), "data", "users.json");
+export const USERS_FILE = process.env.USERS_FILE || path.join(process.cwd(), "data", "users.json");
 
 // Serialises writes inside this process so two joins at once can't overwrite each other.
 let queue: Promise<unknown> = Promise.resolve();
@@ -19,11 +19,22 @@ function withLock<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 export async function readUsers(): Promise<StoredUser[]> {
+  let raw: string;
   try {
-    return JSON.parse(await fs.readFile(USERS_FILE, "utf8")) as StoredUser[];
+    raw = await fs.readFile(USERS_FILE, "utf8");
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw err;
+  }
+
+  // An empty file (e.g. created by hand) means "no users yet", not an error.
+  if (raw.trim() === "") return [];
+
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as StoredUser[]) : [];
+  } catch {
+    throw new Error(`${USERS_FILE} is not valid JSON. Fix it or replace its contents with []`);
   }
 }
 

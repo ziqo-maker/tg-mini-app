@@ -14,33 +14,38 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const day = dayNumber();
-  const text = getDailyMessage(day);
-  const users = await readUsers();
-  const keyboard = process.env.MINI_APP_URL
-    ? { inline_keyboard: [[{ text: "Open WalkCoin", web_app: { url: process.env.MINI_APP_URL } }]] }
-    : undefined;
+  try {
+    const day = dayNumber();
+    const text = getDailyMessage(day);
+    const users = await readUsers();
+    const keyboard = process.env.MINI_APP_URL
+      ? { inline_keyboard: [[{ text: "Open WalkCoin", web_app: { url: process.env.MINI_APP_URL } }]] }
+      : undefined;
 
-  let sent = 0;
-  const failed: number[] = [];
-  const unreachable: number[] = [];
+    let sent = 0;
+    const failed: number[] = [];
+    const unreachable: number[] = [];
 
-  for (const user of users) {
-    let result = await sendMessage(user.telegramId, text, keyboard);
+    for (const user of users) {
+      let result = await sendMessage(user.telegramId, text, keyboard);
 
-    if (!result.ok && result.error_code === 429) {
-      await sleep((result.parameters?.retry_after ?? 1) * 1000);
-      result = await sendMessage(user.telegramId, text, keyboard);
+      if (!result.ok && result.error_code === 429) {
+        await sleep((result.parameters?.retry_after ?? 1) * 1000);
+        result = await sendMessage(user.telegramId, text, keyboard);
+      }
+
+      if (result.ok) sent++;
+      else if (result.error_code === 403) unreachable.push(user.telegramId); // blocked the bot or never allowed messages
+      else failed.push(user.telegramId);
+
+      await sleep(40); // stays under Telegram's ~30 messages/second limit
     }
 
-    if (result.ok) sent++;
-    else if (result.error_code === 403) unreachable.push(user.telegramId); // blocked the bot or never allowed messages
-    else failed.push(user.telegramId);
+    await removeUsers(unreachable);
 
-    await sleep(40); // stays under Telegram's ~30 messages/second limit
+    return NextResponse.json({ day, total: users.length, sent, removed: unreachable.length, failed });
+  } catch (err) {
+    console.error("[daily-message] failed:", err);
+    return NextResponse.json({ error: (err as Error).message }, { status: 500 });
   }
-
-  await removeUsers(unreachable);
-
-  return NextResponse.json({ day, total: users.length, sent, removed: unreachable.length, failed });
 }
