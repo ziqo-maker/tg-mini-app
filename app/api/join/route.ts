@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { validateInitData } from "@/lib/telegram";
-import { addUser, USERS_FILE } from "@/lib/users";
+import { addUserId, storageLocation } from "@/lib/users";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,18 +16,13 @@ export async function POST(req: Request) {
     }
     const tgUser = result.user;
 
-    const { added } = await addUser({
-      telegramId: tgUser.id,
-      firstName: tgUser.first_name,
-      username: tgUser.username,
-      joinedAt: new Date().toISOString(),
-    });
-    console.log(`[join] ${tgUser.id} ${added ? "added to" : "already in"} ${USERS_FILE}`);
+    const { added } = await addUserId(tgUser.id);
+    console.log(`[join] ${tgUser.id} ${added ? "added to" : "already in"} ${storageLocation()}`);
     return NextResponse.json({ ok: true, added, firstName: tgUser.first_name });
   } catch (err) {
-    // e.g. EACCES (no write permission), EROFS (read-only disk) or a broken users.json
     const e = err as NodeJS.ErrnoException;
-    console.error(`[join] failed (${USERS_FILE}):`, e);
-    return NextResponse.json({ error: `Server error: ${e.code ?? e.message}` }, { status: 500 });
+    console.error(`[join] failed (${storageLocation()}):`, e);
+    const hint = e.code === "EROFS" ? " The server disk is read-only: set BLOB_READ_WRITE_TOKEN (see README)." : "";
+    return NextResponse.json({ error: `Server error: ${e.code ?? e.message}.${hint}` }, { status: 500 });
   }
 }

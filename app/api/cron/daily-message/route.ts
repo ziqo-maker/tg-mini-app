@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { dayNumber, getDailyMessage } from "@/lib/dailyMessage";
 import { sendMessage } from "@/lib/telegram";
-import { readUsers, removeUsers } from "@/lib/users";
+import { readUserIds, removeUserIds } from "@/lib/users";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export async function GET(req: Request) {
   try {
     const day = dayNumber();
     const text = getDailyMessage(day);
-    const users = await readUsers();
+    const userIds = await readUserIds();
     const keyboard = process.env.MINI_APP_URL
       ? { inline_keyboard: [[{ text: "Open WalkCoin", web_app: { url: process.env.MINI_APP_URL } }]] }
       : undefined;
@@ -26,24 +26,24 @@ export async function GET(req: Request) {
     const failed: number[] = [];
     const unreachable: number[] = [];
 
-    for (const user of users) {
-      let result = await sendMessage(user.telegramId, text, keyboard);
+    for (const id of userIds) {
+      let result = await sendMessage(id, text, keyboard);
 
       if (!result.ok && result.error_code === 429) {
         await sleep((result.parameters?.retry_after ?? 1) * 1000);
-        result = await sendMessage(user.telegramId, text, keyboard);
+        result = await sendMessage(id, text, keyboard);
       }
 
       if (result.ok) sent++;
-      else if (result.error_code === 403) unreachable.push(user.telegramId); // blocked the bot or never allowed messages
-      else failed.push(user.telegramId);
+      else if (result.error_code === 403) unreachable.push(id); // blocked the bot or never allowed messages
+      else failed.push(id);
 
       await sleep(40); // stays under Telegram's ~30 messages/second limit
     }
 
-    await removeUsers(unreachable);
+    await removeUserIds(unreachable);
 
-    return NextResponse.json({ day, total: users.length, sent, removed: unreachable.length, failed });
+    return NextResponse.json({ day, total: userIds.length, sent, removed: unreachable.length, failed });
   } catch (err) {
     console.error("[daily-message] failed:", err);
     return NextResponse.json({ error: (err as Error).message }, { status: 500 });
